@@ -1,5 +1,5 @@
 
-const CACHE = "aguiluz-v2";
+const CACHE = "aguiluz-v3";
 
 const FILES = [
   "./",
@@ -19,7 +19,7 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys().then(keys =>
       Promise.all(
-        keys.filter(key => key !== CACHE)
+        keys.filter(key => key.startsWith("aguiluz-") && key !== CACHE)
           .map(key => caches.delete(key))
       )
     )
@@ -32,17 +32,17 @@ self.addEventListener("fetch", event => {
 
   if (event.request.mode === "navigate") {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, {cache: "no-store"})
         .then(response => {
-          const copy = response.clone();
-          caches.open(CACHE).then(cache =>
-            cache.put("./index.html", copy)
-          );
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then(cache =>
+              cache.put("./index.html", copy)
+            );
+          }
           return response;
         })
-        .catch(() =>
-          caches.match("./index.html")
-        )
+        .catch(() => caches.match("./index.html"))
     );
     return;
   }
