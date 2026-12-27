@@ -228,6 +228,22 @@ function persist(){
 function show(id){
  document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
  el(id).classList.add('active');
+ function updateDocCars() {
+  const client = val('docClient');
+  const select = el('docCar');
+
+  const cars = db.cars.filter(car => car.owner === client);
+
+  select.innerHTML =
+    '<option value="">Selecionar...</option>' +
+    cars.map(car =>
+      `<option value="${escapeText(car.plate)}">${escapeText(car.plate)} - ${escapeText(car.model)}</option>`
+    ).join('');
+
+  if (cars.length === 0) {
+    select.innerHTML = '<option value="">Sem viaturas registadas</option>';
+  }
+  }
  render();
 }
 
