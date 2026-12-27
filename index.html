@@ -6,23 +6,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17242a">
 <title>AguiLuz - Oficina</title>
+<link rel="manifest" href="manifest.webmanifest">
 
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#11191d;color:#fff;font-family:Arial,sans-serif}
 header{background:#17242a;padding:20px;text-align:center;border-bottom:2px solid #d6ad5d}
-h1,h2,h3{color:#d6ad5d}
-nav{display:flex;overflow:auto;gap:6px;padding:12px;background:#202c31;position:sticky;top:0;z-index:10}
-button{background:#d6ad5d;color:#17242a;border:0;border-radius:7px;padding:11px;font-weight:bold;margin:3px}
+h1,h2{color:#d6ad5d}
+nav{display:flex;overflow:auto;gap:6px;padding:12px;background:#202c31;position:sticky;top:0;z-index:5}
+button{background:#d6ad5d;color:#17242a;border:0;border-radius:7px;padding:11px;font-weight:bold;cursor:pointer;margin:3px}
 nav button{white-space:nowrap}
-main{padding:14px;max-width:700px;margin:auto}
+main{padding:14px;max-width:760px;margin:auto}
 section{display:none}
 section.active{display:block}
 .card{background:#202c31;padding:15px;border-radius:12px;margin:12px 0}
 input,select,textarea{width:100%;padding:12px;margin:6px 0 12px;background:#17242a;color:white;border:1px solid #59666b;border-radius:7px}
-label{color:#d6ad5d;font-size:13px}
+label{color:#d6ad5d;font-size:13px;display:block}
 .total{font-size:23px;color:#d6ad5d;font-weight:bold}
 .item{border-bottom:1px solid #59666b;padding:12px 0}
+.small{font-size:13px;color:#b9c3c6}
+.danger{background:#a94442;color:white}
+.secondary{background:#59666b;color:white}
+.slogan{font-size:13px;color:#c5b58f;font-style:italic;letter-spacing:.4px;margin-top:-8px}
+.part{padding:10px 0;border-bottom:1px solid #59666b}
+.actions{display:flex;flex-wrap:wrap;gap:5px}
+@media print{
+nav,button{display:none!important}
+}
 </style>
 </head>
 
@@ -49,21 +59,19 @@ label{color:#d6ad5d;font-size:13px}
 <div class="card">Viaturas: <b id="nv">0</b></div>
 <div class="card">Reparações: <b id="nj">0</b></div>
 <div class="card">Documentos: <b id="nd">0</b></div>
-<div class="card">Recebido: <b id="balance">0 €</b></div>
+<div class="card">Total recebido: <b id="balance">0,00 €</b></div>
+<div class="card">Total em dívida: <b id="debts">0,00 €</b></div>
 </section>
 
 <section id="clients">
 <h2>Clientes</h2>
 <div class="card">
 <label>Nome</label>
-<input id="cn" placeholder="Nome">
-
+<input id="cn" placeholder="Nome do cliente">
 <label>Telefone</label>
 <input id="ct" placeholder="Telefone">
-
 <label>Email</label>
 <input id="ce" placeholder="Email">
-
 <button onclick="addClient()">Guardar cliente</button>
 </div>
 <div id="clientList"></div>
@@ -74,13 +82,12 @@ label{color:#d6ad5d;font-size:13px}
 <div class="card">
 <label>Matrícula</label>
 <input id="plate" placeholder="00-AA-00">
-
 <label>Marca e modelo</label>
 <input id="model" placeholder="Marca e modelo">
-
 <label>Proprietário</label>
 <select id="owner"></select>
-
+<label>Quilómetros atuais</label>
+<input id="carKm" type="number" min="0" placeholder="Quilómetros">
 <button onclick="addCar()">Guardar viatura</button>
 </div>
 <div id="carList"></div>
@@ -91,13 +98,16 @@ label{color:#d6ad5d;font-size:13px}
 <div class="card">
 <label>Viatura</label>
 <select id="jobCar"></select>
-
-<label>Descrição</label>
-<textarea id="jobDesc"></textarea>
-
 <label>Quilómetros</label>
-<input id="km" type="number">
-
+<input id="km" type="number" min="0">
+<label>Descrição do trabalho</label>
+<textarea id="jobDesc"></textarea>
+<label>Estado</label>
+<select id="jobStatus">
+<option>Em curso</option>
+<option>Concluída</option>
+<option>A aguardar peças</option>
+</select>
 <button onclick="addJob()">Registar reparação</button>
 </div>
 <div id="jobList"></div>
@@ -111,48 +121,53 @@ label{color:#d6ad5d;font-size:13px}
 <select id="docClient"></select>
 
 <label>Viatura</label>
-<select id="docCar"></select>
+<select id="docCar" onchange="updateDocKm()"></select>
 
-<label>Descrição</label>
-<textarea id="docDesc"></textarea>
+<label>Quilómetros</label>
+<input id="docKm" type="number" min="0">
 
+<label>Descrição dos trabalhos</label>
+<textarea id="docDesc" placeholder="Descrição da intervenção"></textarea>
+
+<h3>Peças e materiais</h3>
 <div id="parts">
 <div class="item part">
-<label>Peça</label>
-<input class="pn" placeholder="Nome">
-
+<label>Descrição</label>
+<input class="pn" placeholder="Nome da peça">
 <label>Quantidade</label>
 <input class="qty" type="number" value="1" min="1">
-
-<label>Compra unitária (€)</label>
-<input class="buy" type="number" value="0">
-
-<label>Venda unitária (€)</label>
-<input class="sell" type="number" value="0">
+<label>Preço de aquisição unitário (€)</label>
+<input class="buy" type="number" value="0" min="0" step="0.01">
+<label>Preço de venda unitário (€)</label>
+<input class="sell" type="number" value="0" min="0" step="0.01">
 </div>
 </div>
 
-<button onclick="addPart()">+ Peça</button>
+<button onclick="addPart()">+ Adicionar peça</button>
 
 <label>Mão de obra (€)</label>
-<input id="labor" type="number" value="0">
+<input id="labor" type="number" value="0" min="0" step="0.01">
 
 <label>Desconto (€)</label>
-<input id="discount" type="number" value="0">
+<input id="discount" type="number" value="0" min="0" step="0.01">
 
 <label>Valor recebido (€)</label>
-<input id="paid" type="number" value="0">
+<input id="paid" type="number" value="0" min="0" step="0.01">
 
 <div class="card">
-<p>Custo das peças: <b id="cost">0 €</b></p>
-<p>Venda das peças: <b id="sales">0 €</b></p>
-<p>Lucro bruto: <b id="profit">0 €</b></p>
-<p>Total a cobrar: <b id="total" class="total">0 €</b></p>
-<p>Em dívida: <b id="debt">0 €</b></p>
+<p>Custo das peças: <b id="cost">0,00 €</b></p>
+<p>Venda das peças: <b id="sales">0,00 €</b></p>
+<p>Lucro bruto das peças: <b id="profit">0,00 €</b></p>
+<p>Total a cobrar:</p>
+<div id="total" class="total">0,00 €</div>
+<p>Em dívida: <b id="debt">0,00 €</b></p>
 </div>
 
+<div class="actions">
 <button onclick="saveDoc()">Guardar documento</button>
-<button onclick="printDoc()">Imprimir / PDF</button>
+<button onclick="printDoc()">Pré-visualizar / PDF</button>
+<button class="secondary" onclick="clearDoc()">Limpar formulário</button>
+</div>
 </div>
 
 <h2>Arquivo de documentos</h2>
@@ -163,499 +178,732 @@ label{color:#d6ad5d;font-size:13px}
 <section id="backup">
 <h2>Cópias de segurança</h2>
 <div class="card">
-<button onclick="backup()">Exportar cópia</button>
-
-<label>Restaurar ficheiro</label>
-<input id="restoreFile" type="file" accept=".json">
-
-<button onclick="restore()">Restaurar</button>
+<p>Guarda regularmente uma cópia dos dados da oficina.</p>
+<button onclick="backup()">Exportar cópia de segurança</button>
+<label>Restaurar cópia JSON</label>
+<input id="restoreFile" type="file" accept=".json,application/json">
+<button onclick="restore()">Restaurar dados</button>
 </div>
 </section>
+
 </main>
 
 <script>
 const empty={
-clients:[],
-cars:[],
-jobs:[],
-docs:[]
+ clients:[],
+ cars:[],
+ jobs:[],
+ docs:[]
 };
 
 let db;
 
 try{
-db=JSON.parse(localStorage.getItem('aguiluz'))||JSON.parse(JSON.stringify(empty));
-db.clients=db.clients||[];
-db.cars=db.cars||[];
-db.jobs=db.jobs||[];
-db.docs=db.docs||[];
+ db=JSON.parse(localStorage.getItem('aguiluz'))||structuredClone(empty);
+ if(!db.clients)db.clients=[];
+ if(!db.cars)db.cars=[];
+ if(!db.jobs)db.jobs=[];
+ if(!db.docs)db.docs=[];
 }catch(e){
-db=JSON.parse(JSON.stringify(empty));
+ db=JSON.parse(JSON.stringify(empty));
 }
 
 function el(id){
-return document.getElementById(id);
+ return document.getElementById(id);
 }
 
 function val(id){
-return el(id).value.trim();
+ return el(id).value.trim();
 }
 
 function money(n){
-return Number(n||0).toFixed(2)+' €';
+ return Number(n||0).toFixed(2).replace('.',',')+' €';
 }
 
 function persist(){
-localStorage.setItem('aguiluz',JSON.stringify(db));
-render();
+ localStorage.setItem('aguiluz',JSON.stringify(db));
+ render();
 }
 
 function show(id){
-document.querySelectorAll('section').forEach(x=>x.classList.remove('active'));
-el(id).classList.add('active');
-render();
-}
-
-function addClient(){
-if(!val('cn'))return alert('Indica o nome.');
-
-db.clients.push({
-name:val('cn'),
-phone:val('ct'),
-email:val('ce')
-});
-
-['cn','ct','ce'].forEach(x=>el(x).value='');
-persist();
-}
-
-function addCar(){
-if(!val('plate')||!val('model'))
-return alert('Preenche os dados.');
-
-db.cars.push({
-plate:val('plate').toUpperCase(),
-model:val('model'),
-owner:val('owner')
-});
-
-['plate','model'].forEach(x=>el(x).value='');
-persist();
-}
-
-function addJob(){
-if(!val('jobDesc'))
-return alert('Indica o trabalho.');
-
-db.jobs.push({
-car:val('jobCar'),
-desc:val('jobDesc'),
-km:val('km'),
-date:new Date().toLocaleDateString('pt-PT'),
-status:'Em curso'
-});
-
-el('jobDesc').value='';
-persist();
-}
-</script>
-
-<script>
-function addPart(){
-  const d=document.createElement('div');
-  d.className='item part';
-  d.innerHTML=`
-    <label>Peça</label><input class="pn">
-    <label>Quantidade</label><input class="qty" type="number" value="1" min="1">
-    <label>Compra unitária (€)</label><input class="buy" type="number" value="0">
-    <label>Venda unitária (€)</label><input class="sell" type="number" value="0">
-    <button onclick="this.parentElement.remove();calc()">Remover</button>
-  `;
-  el('parts').appendChild(d);
-  d.querySelectorAll('input').forEach(x=>x.oninput=calc);
-}
-
-function getParts(){
-  return [...document.querySelectorAll('.part')].map(p=>({
-    name:p.querySelector('.pn').value,
-    qty:+p.querySelector('.qty').value||0,
-    buy:+p.querySelector('.buy').value||0,
-    sell:+p.querySelector('.sell').value||0
-  }));
-}
-
-function calc(){
-  let p=getParts();
-  let cost=p.reduce((s,x)=>s+x.qty*x.buy,0);
-  let sales=p.reduce((s,x)=>s+x.qty*x.sell,0);
-  let labor=+val('labor')||0;
-  let discount=+val('discount')||0;
-  let total=Math.max(0,sales+labor-discount);
-  let paid=+val('paid')||0;
-  let debt=Math.max(0,total-paid);
-
-  el('cost').textContent=money(cost);
-  el('sales').textContent=money(sales);
-  el('profit').textContent=money(sales-cost);
-  el('total').textContent=money(total);
-  el('debt').textContent=money(debt);
-
-  return {p,cost,sales,total,paid,debt};
-}
-
-document.addEventListener('input',e=>{
-  if(['labor','discount','paid'].includes(e.target.id)||
-     e.target.closest('.part'))calc();
-});
-
-function saveDoc(){
-  let c=calc();
-
-  if(!val('docClient'))return alert('Seleciona o cliente.');
-  if(c.paid>c.total)return alert('Pagamento superior ao total.');
-  if(c.p.some(p=>p.qty<0||p.buy<0||p.sell<0))
-    return alert('Verifica os valores.');
-
-  db.docs.push({
-    number:db.docs.length+1,
-    date:new Date().toLocaleDateString('pt-PT'),
-    client:val('docClient'),
-    car:val('docCar'),
-    desc:val('docDesc'),
-    ...c,
-    labor:+val('labor')||0,
-    discount:+val('discount')||0
-  });
-
-  persist();
-  alert('Documento guardado.');
-}
-
-function printDoc(){
-  const c=calc();
-  const w=window.open('','_blank');
-  if(!w)return alert('Permite janelas de impressão.');
-
-  w.document.write(`
-    <html><body style="font-family:Arial;padding:20px">
-    <h1>AguiLuz</h1>
-    <h3>Documento interno - NÃO FISCAL</h3>
-    <p>Cliente: ${escapeText(val('docClient'))}<br>
-    Viatura: ${escapeText(val('docCar'))}<br>
-    ${escapeText(val('docDesc'))}</p>
-    <p>Custo peças: ${money(c.cost)}<br>
-    Venda peças: ${money(c.sales)}<br>
-    Lucro peças: ${money(c.sales-c.cost)}<br>
-    Mão de obra: ${money(val('labor'))}<br>
-    Desconto: ${money(val('discount'))}</p>
-    <h2>Total: ${money(c.total)}</h2>
-    <p>Pago: ${money(c.paid)}<br>
-    Em dívida: ${money(c.debt)}</p>
-    <p>Documento interno, sem valor fiscal.</p>
-    <script>window.onload=()=>window.print();<\/script>
-    </body></html>
-  `);
-  w.document.close();
-}
-
-function viewCarHistory(i){
-  const car=db.cars[i];
-  if(!car)return;
-
-  const jobs=db.jobs.filter(j=>j.car===car.plate);
-  const docs=db.docs.filter(d=>d.car===car.plate);
-
-  const total=docs.reduce((s,d)=>s+(Number(d.total)||0),0);
-  const paid=docs.reduce((s,d)=>s+(Number(d.paid)||0),0);
-  const debt=docs.reduce((s,d)=>s+(Number(d.debt)||0),0);
-
-  const history=jobs.map(j=>`
-    <div class="item">
-      <b>${escapeText(j.date||'Data não registada')}</b><br>
-      ${escapeText(j.desc)}<br>
-      Quilómetros: ${escapeText(j.km)} km<br>
-      Estado: ${escapeText(j.status)}
-    </div>
-  `).join('');
-
-  const documents=docs.map(d=>`
-    <div class="item">
-      Documento Nº ${d.number}<br>
-      Data: ${escapeText(d.date)}<br>
-      Total: ${money(d.total)}<br>
-      Pago: ${money(d.paid)}<br>
-      Dívida: ${money(d.debt)}
-    </div>
-  `).join('');
-
-  el('carList').innerHTML=`
-    <div class="card">
-      <h2>Histórico da viatura</h2>
-      <h3>${escapeText(car.plate)}</h3>
-      ${escapeText(car.model)}<br>
-      Proprietário: ${escapeText(car.owner)}
-      <h3>Reparações</h3>
-      ${history||'Sem reparações registadas.'}
-      <h3>Documentos</h3>
-      ${documents||'Sem documentos registados.'}
-      <h3>Resumo financeiro</h3>
-      <p>Total: ${money(total)}</p>
-      <p>Pago: ${money(paid)}</p>
-      <p>Em dívida: ${money(debt)}</p>
-      <button onclick="render()">Voltar às viaturas</button>
-    </div>
-  `;
-}
-
-function editCar(i){
-  const c=db.cars[i];
-  if(!c)return;
-
-  const plate=prompt('Matrícula:',c.plate);
-  if(plate===null)return;
-
-  const model=prompt('Marca e modelo:',c.model);
-  if(model===null)return;
-
-  const owner=prompt('Proprietário:',c.owner);
-  if(owner===null)return;
-
-  const oldPlate=c.plate;
-  c.plate=plate.trim().toUpperCase();
-  c.model=model.trim();
-  c.owner=owner.trim();
-
-  db.jobs.forEach(j=>{
-    if(j.car===oldPlate)j.car=c.plate;
-  });
-  db.docs.forEach(d=>{
-    if(d.car===oldPlate)d.car=c.plate;
-  });
-
-  persist();
-}
-
-function deleteCar(i){
-  const c=db.cars[i];
-  if(!c)return;
-
-  if(!confirm('Eliminar esta viatura?'))return;
-
-  db.cars.splice(i,1);
-  persist();
-}
-
-function viewDocument(index){
-  const d=db.docs[index];
-  if(!d)return;
-
-  const parts=(d.p||[]).map(p=>`
-    <div class="item">
-      <b>${escapeText(p.name)}</b><br>
-      Quantidade: ${p.qty}<br>
-      Aquisição unitária: ${money(p.buy)}<br>
-      Venda unitária: ${money(p.sell)}<br>
-      Total: ${money(p.qty*p.sell)}
-    </div>
-  `).join('');
-
-  el('docDetail').innerHTML=`
-    <div class="card">
-      <h2>Documento Nº ${d.number}</h2>
-      <p>Data: ${escapeText(d.date)}</p>
-      <p>Cliente: ${escapeText(d.client)}</p>
-      <p>Viatura: ${escapeText(d.car)}</p>
-      <p>Descrição: ${escapeText(d.desc)}</p>
-      <h3>Peças</h3>
-      ${parts||'Sem peças registadas'}
-      <p>Custo de aquisição: ${money(d.cost)}</p>
-      <p>Venda das peças: ${money(d.sales)}</p>
-      <p>Lucro bruto: ${money(d.sales-d.cost)}</p>
-      <p>Mão de obra: ${money(d.labor)}</p>
-      <p>Desconto: ${money(d.discount)}</p>
-      <h2>Total: ${money(d.total)}</h2>
-      <p>Pago: ${money(d.paid)}</p>
-      <p>Em dívida: ${money(d.debt)}</p>
-      <button onclick="printSavedDocument(${index})">Imprimir / PDF</button>
-      <button onclick="el('docDetail').innerHTML=''">Fechar documento</button>
-    </div>
-  `;
+ document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
+ el(id).classList.add('active');
+ render();
 }
 
 function escapeText(value){
-  return String(value??'').replace(/[&<>"']/g,c=>({
-    '&':'&amp;',
-    '<':'&lt;',
-    '>':'&gt;',
-    '"':'&quot;',
-    "'":'&#39;'
-  })[c]);
+ return String(value??'').replace(/[&<>"']/g,c=>({
+ '&':'&amp;',
+ '<':'&lt;',
+ '>':'&gt;',
+ '"':'&quot;',
+ "'":'&#39;'
+ })[c]);
 }
 
-function printSavedDocument(index){
-  const d=db.docs[index];
-  if(!d)return;
+// CLIENTES
 
-  const rows=(d.p||[]).map(p=>`
-    <tr>
-      <td>${escapeText(p.name)}</td>
-      <td>${p.qty}</td>
-      <td>${money(p.sell)}</td>
-      <td>${money(p.qty*p.sell)}</td>
-    </tr>
-  `).join('');
+function addClient(){
+ if(!val('cn'))return alert('Indica o nome do cliente.');
 
-  const w=window.open('','_blank');
-  if(!w)return alert('Permite janelas de impressão.');
+ db.clients.push({
+  name:val('cn'),
+  phone:val('ct'),
+  email:val('ce')
+ });
 
-  w.document.write(`
-    <html lang="pt">
-    <head>
-      <meta charset="UTF-8">
-      <title>AguiLuz - Documento ${d.number}</title>
-      <style>
-        body{font-family:Arial;padding:25px;color:#222}
-        h1{color:#98702d}
-        table{width:100%;border-collapse:collapse}
-        td,th{border:1px solid #aaa;padding:9px;text-align:left}
-      </style>
-    </head>
-    <body>
-      <h1>AguiLuz</h1>
-      <h3>Documento interno — NÃO FISCAL</h3>
-      <p>Documento Nº ${d.number}<br>
-      Data: ${escapeText(d.date)}<br>
-      Cliente: ${escapeText(d.client)}<br>
-      Viatura: ${escapeText(d.car)}</p>
-      <p>${escapeText(d.desc)}</p>
-      <table>
-        <tr><th>Peça</th><th>Qtd</th><th>Venda unit.</th><th>Total</th></tr>
-        ${rows}
-      </table>
-      <p>Custo aquisição: ${money(d.cost)}<br>
-      Venda peças: ${money(d.sales)}<br>
-      Lucro bruto: ${money(d.sales-d.cost)}<br>
-      Mão de obra: ${money(d.labor)}<br>
-      Desconto: ${money(d.discount)}</p>
-      <h2>Total: ${money(d.total)}</h2>
-      <p>Pago: ${money(d.paid)}<br>
-      Em dívida: ${money(d.debt)}</p>
-      <p>Documento interno, sem valor fiscal.</p>
-      <script>window.onload=()=>window.print();<\/script>
-    </body>
-    </html>
-  `);
-  w.document.close();
+ ['cn','ct','ce'].forEach(id=>el(id).value='');
+ persist();
 }
+
+function deleteClient(i){
+ if(!confirm('Eliminar este cliente?'))return;
+ db.clients.splice(i,1);
+ persist();
+}
+
+// VIATURAS
+
+function addCar(){
+ if(!val('plate')||!val('model')){
+  return alert('Preenche matrícula e modelo.');
+ }
+
+ db.cars.push({
+  plate:val('plate').toUpperCase(),
+  model:val('model'),
+  owner:val('owner'),
+  km:Number(val('carKm'))||0
+ });
+
+ ['plate','model','carKm'].forEach(id=>el(id).value='');
+ persist();
+}
+
+function editCar(i){
+ const c=db.cars[i];
+ if(!c)return;
+
+ const plate=prompt('Matrícula:',c.plate);
+ if(plate===null)return;
+
+ const model=prompt('Marca e modelo:',c.model);
+ if(model===null)return;
+
+ const km=prompt('Quilómetros atuais:',c.km||0);
+ if(km===null)return;
+
+ c.plate=plate.trim().toUpperCase();
+ c.model=model.trim();
+ c.km=Number(km)||0;
+
+ persist();
+}
+
+function deleteCar(i){
+ const c=db.cars[i];
+ if(!c)return;
+
+ if(!confirm('Eliminar esta viatura?'))return;
+
+ db.cars.splice(i,1);
+ persist();
+}
+
+function viewCarHistory(i){
+ const car=db.cars[i];
+ if(!car)return;
+
+ const jobs=db.jobs.filter(j=>j.car===car.plate);
+ const docs=db.docs.filter(d=>d.car===car.plate);
+
+ const history=jobs.map(j=>`
+ <div class="item">
+ <b>${escapeText(j.date)}</b><br>
+ ${escapeText(j.desc)}<br>
+ Quilómetros: ${escapeText(j.km)} km<br>
+ Estado: ${escapeText(j.status)}
+ </div>
+ `).join('');
+
+ const documents=docs.map(d=>`
+ <div class="item">
+ Documento Nº ${escapeText(d.number)}<br>
+ Data: ${escapeText(d.date)}<br>
+ Quilómetros: ${escapeText(d.km)} km<br>
+ Total: ${money(d.total)}<br>
+ Pago: ${money(d.paid)}<br>
+ Dívida: ${money(d.debt)}
+ </div>
+ `).join('');
+
+ const total=docs.reduce((s,d)=>s+(Number(d.total)||0),0);
+ const paid=docs.reduce((s,d)=>s+(Number(d.paid)||0),0);
+ const debt=docs.reduce((s,d)=>s+(Number(d.debt)||0),0);
+
+ el('carList').innerHTML=`
+ <div class="card">
+ <h2>Histórico da viatura</h2>
+ <h3>${escapeText(car.plate)}</h3>
+ ${escapeText(car.model)}<br>
+ Proprietário: ${escapeText(car.owner)}<br>
+ Quilómetros atuais: ${car.km||0} km
+
+ <h3>Reparações</h3>
+ ${history||'Sem reparações registadas.'}
+
+ <h3>Documentos</h3>
+ ${documents||'Sem documentos registados.'}
+
+ <h3>Resumo financeiro</h3>
+ <p>Total: ${money(total)}</p>
+ <p>Pago: ${money(paid)}</p>
+ <p>Em dívida: ${money(debt)}</p>
+
+ <button onclick="render()">Voltar</button>
+ </div>`;
+}
+
+// REPARAÇÕES
+
+function addJob(){
+ if(!val('jobDesc'))return alert('Indica a descrição do trabalho.');
+
+ const plate=val('jobCar');
+ const km=Number(val('km'))||0;
+
+ db.jobs.push({
+  car:plate,
+  desc:val('jobDesc'),
+  km:km,
+  status:val('jobStatus'),
+  date:new Date().toLocaleDateString('pt-PT')
+ });
+
+ const car=db.cars.find(c=>c.plate===plate);
+ if(car&&km>car.km)car.km=km;
+
+ el('jobDesc').value='';
+ el('km').value='';
+ persist();
+}
+
+// DOCUMENTOS E CÁLCULOS
+
+function addPart(){
+ const d=document.createElement('div');
+ d.className='item part';
+
+ d.innerHTML=`
+ <label>Descrição</label>
+ <input class="pn" placeholder="Nome da peça">
+ <label>Quantidade</label>
+ <input class="qty" type="number" value="1" min="1">
+ <label>Preço de aquisição unitário (€)</label>
+ <input class="buy" type="number" value="0" min="0" step="0.01">
+ <label>Preço de venda unitário (€)</label>
+ <input class="sell" type="number" value="0" min="0" step="0.01">
+ <button class="danger" onclick="this.parentElement.remove();calc()">Remover peça</button>
+ `;
+
+ el('parts').appendChild(d);
+ d.querySelectorAll('input').forEach(x=>x.addEventListener('input',calc));
+}
+
+function getParts(){
+ return [...document.querySelectorAll('.part')].map(p=>({
+  name:p.querySelector('.pn').value.trim(),
+  qty:Number(p.querySelector('.qty').value)||0,
+  buy:Number(p.querySelector('.buy').value)||0,
+  sell:Number(p.querySelector('.sell').value)||0
+ }));
+}
+
+function calc(){
+ const p=getParts();
+
+ const cost=p.reduce((s,x)=>s+x.qty*x.buy,0);
+ const sales=p.reduce((s,x)=>s+x.qty*x.sell,0);
+
+ const labor=Number(val('labor'))||0;
+ const discount=Number(val('discount'))||0;
+ const paid=Number(val('paid'))||0;
+
+ const total=Math.max(0,sales+labor-discount);
+ const debt=Math.max(0,total-paid);
+
+ el('cost').textContent=money(cost);
+ el('sales').textContent=money(sales);
+ el('profit').textContent=money(sales-cost);
+ el('total').textContent=money(total);
+ el('debt').textContent=money(debt);
+
+ return {p,cost,sales,total,paid,debt};
+}
+
+document.addEventListener('input',e=>{
+ if(
+  ['labor','discount','paid'].includes(e.target.id)||
+  e.target.closest('.part')
+ ){
+  calc();
+ }
+});
+
+function updateDocKm(){
+ const plate=val('docCar');
+ const car=db.cars.find(c=>c.plate===plate);
+ el('docKm').value=car?car.km||0:'';
+}
+
+function clearDoc(){
+ if(!confirm('Limpar o formulário?'))return;
+
+ el('docClient').value='';
+ el('docCar').value='';
+ el('docKm').value='';
+ el('docDesc').value='';
+ el('labor').value=0;
+ el('discount').value=0;
+ el('paid').value=0;
+
+ el('parts').innerHTML=`
+ <div class="item part">
+ <label>Descrição</label>
+ <input class="pn" placeholder="Nome da peça">
+ <label>Quantidade</label>
+ <input class="qty" type="number" value="1" min="1">
+ <label>Preço de aquisição unitário (€)</label>
+ <input class="buy" type="number" value="0" min="0" step="0.01">
+ <label>Preço de venda unitário (€)</label>
+ <input class="sell" type="number" value="0" min="0" step="0.01">
+ </div>`;
+
+ calc();
+}
+
+function saveDoc(){
+ const c=calc();
+
+ if(!val('docClient'))return alert('Seleciona o cliente.');
+ if(!val('docCar'))return alert('Seleciona a viatura.');
+
+ if(c.paid>c.total)return alert('O pagamento não pode ultrapassar o total.');
+
+ if(c.p.some(p=>p.qty<0||p.buy<0||p.sell<0)){
+  return alert('Verifica os valores das peças.');
+ }
+
+ if(Number(val('discount'))<0||Number(val('labor'))<0||c.paid<0){
+  return alert('Os valores não podem ser negativos.');
+ }
+
+ const km=Number(val('docKm'))||0;
+ const car=db.cars.find(x=>x.plate===val('docCar'));
+
+ const number=db.docs.reduce((max,d)=>Math.max(max,Number(d.number)||0),0)+1;
+
+ db.docs.push({
+  number,
+  date:new Date().toLocaleDateString('pt-PT'),
+  client:val('docClient'),
+  car:val('docCar'),
+  km,
+  desc:val('docDesc'),
+  ...c,
+  labor:Number(val('labor'))||0,
+  discount:Number(val('discount'))||0
+ });
+
+ if(car&&km>car.km)car.km=km;
+
+ persist();
+ alert('Documento guardado com sucesso.');
+ clearDoc();
+}
+
+function printDoc(){
+ const c=calc();
+
+ const d={
+  number:'Pré-visualização',
+  date:new Date().toLocaleDateString('pt-PT'),
+  client:val('docClient'),
+  car:val('docCar'),
+  km:val('docKm'),
+  desc:val('docDesc'),
+  ...c,
+  labor:Number(val('labor'))||0,
+  discount:Number(val('discount'))||0
+ };
+
+ printDocument(d);
+}
+  
+// DOCUMENTO A4
+
+function printDocument(d){
+ const rows=(d.p||[]).map(p=>`
+ <tr>
+  <td>${escapeText(p.name)}</td>
+  <td>${p.qty}</td>
+  <td>${money(p.sell)}</td>
+  <td>${money(p.qty*p.sell)}</td>
+ </tr>
+ `).join('');
+
+ const w=window.open('','_blank');
+
+ if(!w){
+  alert('Permite janelas de impressão no Chrome.');
+  return;
+ }
+
+ w.document.write(`
+ <!DOCTYPE html>
+ <html lang="pt">
+ <head>
+ <meta charset="UTF-8">
+ <title>AguiLuz - Documento ${d.number}</title>
+
+ <style>
+ *{box-sizing:border-box}
+ body{
+  font-family:Arial,sans-serif;
+  color:#222;
+  padding:35px;
+  max-width:800px;
+  margin:auto;
+ }
+ .brand{
+  font-size:30px;
+  font-weight:bold;
+  color:#98702d;
+  margin-bottom:5px;
+ }
+ .slogan{
+  font-size:12px;
+  color:#777;
+  font-style:italic;
+  margin-bottom:30px;
+ }
+ h2{
+  font-size:20px;
+  border-bottom:2px solid #c5a15b;
+  padding-bottom:10px;
+ }
+ .info{
+  background:#f5f3ed;
+  padding:15px;
+  border-radius:6px;
+  line-height:1.8;
+  margin:20px 0;
+ }
+ table{
+  width:100%;
+  border-collapse:collapse;
+  margin:20px 0;
+ }
+ th{
+  background:#eee8dc;
+ }
+ td,th{
+  border:1px solid #ccc;
+  padding:10px;
+  text-align:left;
+  font-size:13px;
+ }
+ .summary{
+  margin-top:25px;
+  line-height:1.9;
+ }
+ .total{
+  font-size:24px;
+  font-weight:bold;
+  color:#98702d;
+  border-top:2px solid #c5a15b;
+  padding-top:12px;
+ }
+ .footer{
+  margin-top:55px;
+  border-top:1px solid #ccc;
+  padding-top:12px;
+  font-size:11px;
+  color:#777;
+  text-align:center;
+ }
+ @media print{
+  body{padding:15px}
+ }
+ </style>
+ </head>
+
+ <body>
+ <div class="brand">AguiLuz</div>
+ <div class="slogan">A Sua preferência é a nossa vocação</div>
+
+ <h2>DOCUMENTO DE COBRANÇA</h2>
+
+ <div class="info">
+ <b>Documento Nº:</b> ${escapeText(d.number)}<br>
+ <b>Data:</b> ${escapeText(d.date)}<br>
+ <b>Cliente:</b> ${escapeText(d.client)}<br>
+ <b>Viatura:</b> ${escapeText(d.car)}<br>
+ <b>Quilómetros:</b> ${escapeText(d.km)} km
+ </div>
+
+ <h3>Descrição dos trabalhos</h3>
+ <p>${escapeText(d.desc||'Sem descrição')}</p>
+
+ <h3>Peças e materiais</h3>
+
+ <table>
+ <thead>
+ <tr>
+ <th>Descrição</th>
+ <th>Qtd.</th>
+ <th>Preço unitário</th>
+ <th>Total</th>
+ </tr>
+ </thead>
+ <tbody>
+ ${rows||'<tr><td colspan="4">Sem peças registadas</td></tr>'}
+ </tbody>
+ </table>
+
+ <div class="summary">
+ Custo de aquisição das peças: ${money(d.cost)}<br>
+ Venda das peças: ${money(d.sales)}<br>
+ Mão de obra: ${money(d.labor)}<br>
+ Desconto: ${money(d.discount)}<br>
+
+ <div class="total">
+ TOTAL A PAGAR: ${money(d.total)}
+ </div>
+
+ Valor recebido: ${money(d.paid)}<br>
+ Valor em dívida: <b>${money(d.debt)}</b>
+ </div>
+
+ <div class="footer">
+ Documento interno de cobrança — SEM VALOR FISCAL
+ </div>
+
+ <script>
+ window.onload=()=>window.print();
+ <\/script>
+
+ </body>
+ </html>
+ `);
+
+ w.document.close();
+}
+
+function printSavedDocument(i){
+ const d=db.docs[i];
+ if(!d)return;
+ printDocument(d);
+}
+
+// CONSULTAR DOCUMENTOS
+
+function viewDocument(i){
+ const d=db.docs[i];
+ if(!d)return;
+
+ const parts=(d.p||[]).map(p=>`
+ <div class="item">
+ <b>${escapeText(p.name)}</b><br>
+ Quantidade: ${p.qty}<br>
+ Aquisição unitária: ${money(p.buy)}<br>
+ Venda unitária: ${money(p.sell)}<br>
+ Total: ${money(p.qty*p.sell)}
+ </div>
+ `).join('');
+
+ el('docDetail').innerHTML=`
+ <div class="card">
+ <h2>Documento Nº ${escapeText(d.number)}</h2>
+ <p>Data: ${escapeText(d.date)}</p>
+ <p>Cliente: ${escapeText(d.client)}</p>
+ <p>Viatura: ${escapeText(d.car)}</p>
+ <p>Quilómetros: ${escapeText(d.km)} km</p>
+ <p>Descrição: ${escapeText(d.desc)}</p>
+
+ <h3>Peças</h3>
+ ${parts||'Sem peças registadas'}
+
+ <p>Custo das peças: ${money(d.cost)}</p>
+ <p>Venda das peças: ${money(d.sales)}</p>
+ <p>Lucro bruto: ${money(d.sales-d.cost)}</p>
+ <p>Mão de obra: ${money(d.labor)}</p>
+ <p>Desconto: ${money(d.discount)}</p>
+
+ <h2>Total: ${money(d.total)}</h2>
+ <p>Pago: ${money(d.paid)}</p>
+ <p>Em dívida: ${money(d.debt)}</p>
+
+ <button onclick="printSavedDocument(${i})">
+ Imprimir / Guardar PDF
+ </button>
+
+ <button class="secondary" onclick="el('docDetail').innerHTML=''">
+ Fechar documento
+ </button>
+ </div>`;
+}
+
+// APAGAR DOCUMENTOS
+
+function deleteDoc(i){
+ if(!confirm('Eliminar definitivamente este documento?'))return;
+ db.docs.splice(i,1);
+ persist();
+ el('docDetail').innerHTML='';
+}
+
+// RENDERIZAÇÃO
+
+function render(){
+ el('nc').textContent=db.clients.length;
+ el('nv').textContent=db.cars.length;
+ el('nj').textContent=db.jobs.length;
+ el('nd').textContent=db.docs.length;
+
+ el('balance').textContent=money(
+  db.docs.reduce((s,d)=>s+(Number(d.paid)||0),0)
+ );
+
+ el('debts').textContent=money(
+  db.docs.reduce((s,d)=>s+(Number(d.debt)||0),0)
+ );
+
+ el('clientList').innerHTML=db.clients.map((c,i)=>`
+ <div class="card">
+ <b>${escapeText(c.name)}</b><br>
+ ${escapeText(c.phone)}<br>
+ ${escapeText(c.email)}
+ <p><button class="danger" onclick="deleteClient(${i})">Eliminar</button></p>
+ </div>
+ `).join('');
+
+ el('carList').innerHTML=db.cars.map((c,i)=>`
+ <div class="card">
+ <h3>${escapeText(c.plate)}</h3>
+ ${escapeText(c.model)}<br>
+ Proprietário: ${escapeText(c.owner)}<br>
+ Quilómetros: ${c.km||0} km
+
+ <div class="actions">
+ <button onclick="viewCarHistory(${i})">Histórico</button>
+ <button onclick="editCar(${i})">Editar</button>
+ <button class="danger" onclick="deleteCar(${i})">Eliminar</button>
+ </div>
+ </div>
+ `).join('');
+
+ el('jobList').innerHTML=db.jobs.map(j=>`
+ <div class="card">
+ <b>${escapeText(j.car)}</b><br>
+ ${escapeText(j.desc)}<br>
+ ${escapeText(j.km)} km<br>
+ ${escapeText(j.date)}<br>
+ Estado: ${escapeText(j.status)}
+ </div>
+ `).join('');
+
+ el('docList').innerHTML=db.docs.map((d,i)=>`
+ <div class="card">
+ <b>Documento Nº ${escapeText(d.number)}</b><br>
+ ${escapeText(d.client)} · ${escapeText(d.car)}<br>
+ Quilómetros: ${escapeText(d.km)} km<br>
+ Total: ${money(d.total)}<br>
+ Pago: ${money(d.paid)}<br>
+ Dívida: ${money(d.debt)}
+
+ <div class="actions">
+ <button onclick="viewDocument(${i})">Consultar</button>
+ <button onclick="printSavedDocument(${i})">Imprimir</button>
+ <button class="danger" onclick="deleteDoc(${i})">Eliminar</button>
+ </div>
+ </div>
+ `).join('');
+
+ const selects=[
+ ['owner',db.clients.map(c=>c.name)],
+ ['docClient',db.clients.map(c=>c.name)],
+ ['jobCar',db.cars.map(c=>c.plate)],
+ ['docCar',db.cars.map(c=>c.plate)]
+ ];
+
+ selects.forEach(([id,items])=>{
+  const old=el(id).value;
+  el(id).innerHTML='<option value="">Selecionar...</option>'+
+   items.map(x=>`<option value="${escapeText(x)}">${escapeText(x)}</option>`).join('');
+  el(id).value=items.includes(old)?old:'';
+ });
+}
+
+// CÓPIA DE SEGURANÇA
 
 function backup(){
-  const a=document.createElement('a');
-  const u=URL.createObjectURL(new Blob(
-    [JSON.stringify(db,null,2)],
-    {type:'application/json'}
-  ));
-  a.href=u;
-  a.download='AguiLuz-backup.json';
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(u),1000);
+ const data=JSON.stringify(db,null,2);
+ const blob=new Blob([data],{type:'application/json'});
+ const url=URL.createObjectURL(blob);
+
+ const a=document.createElement('a');
+ a.href=url;
+ a.download='AguiLuz-backup.json';
+ a.click();
+
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
 function restore(){
-  const f=el('restoreFile').files[0];
-  if(!f)return alert('Seleciona o ficheiro.');
+ const f=el('restoreFile').files[0];
 
-  const r=new FileReader();
+ if(!f)return alert('Seleciona o ficheiro de segurança.');
 
-  r.onload=()=>{
-    try{
-      const x=JSON.parse(r.result);
-      if(!Array.isArray(x.clients)||
-         !Array.isArray(x.cars)||
-         !Array.isArray(x.jobs)||
-         !Array.isArray(x.docs))throw 0;
+ const reader=new FileReader();
 
-      if(!confirm('Substituir os dados atuais?'))return;
+ reader.onload=()=>{
+  try{
+   const x=JSON.parse(reader.result);
 
-      db=x;
-      persist();
-      alert('Restaurado com sucesso.');
-    }catch(e){
-      alert('Ficheiro inválido.');
-    }
-  };
+   if(
+    !Array.isArray(x.clients)||
+    !Array.isArray(x.cars)||
+    !Array.isArray(x.jobs)||
+    !Array.isArray(x.docs)
+   ){
+    throw new Error('Formato inválido');
+   }
 
-  r.readAsText(f);
+   if(!confirm('Substituir todos os dados atuais?'))return;
+
+   db=x;
+   persist();
+   alert('Cópia restaurada com sucesso.');
+
+  }catch(e){
+   alert('Ficheiro inválido ou danificado.');
+  }
+ };
+
+ reader.readAsText(f);
 }
 
-function render(){
-  el('nc').textContent=db.clients.length;
-  el('nv').textContent=db.cars.length;
-  el('nj').textContent=db.jobs.length;
-  el('nd').textContent=db.docs.length;
-
-  el('balance').textContent=money(
-    db.docs.reduce((s,d)=>s+(Number(d.paid)||0),0)
-  );
-
-  el('clientList').innerHTML=db.clients.map(c=>`
-    <div class="card">
-      ${escapeText(c.name)}<br>
-      ${escapeText(c.phone)}
-    </div>
-  `).join('');
-
-  el('carList').innerHTML=db.cars.map((c,i)=>`
-    <div class="card">
-      <h3>${escapeText(c.plate)}</h3>
-      ${escapeText(c.model)}<br>
-      Proprietário: ${escapeText(c.owner)}
-      <p>
-        <button onclick="viewCarHistory(${i})">Histórico</button>
-        <button onclick="editCar(${i})">Editar</button>
-        <button onclick="deleteCar(${i})">Eliminar</button>
-      </p>
-    </div>
-  `).join('');
-
-  el('jobList').innerHTML=db.jobs.map(j=>`
-    <div class="card">
-      ${escapeText(j.car)}<br>
-      ${escapeText(j.desc)}<br>
-      ${escapeText(j.km)} km · ${escapeText(j.status)}
-    </div>
-  `).join('');
-
-  el('docList').innerHTML=db.docs.map((d,i)=>`
-    <div class="card">
-      <b>Documento Nº ${d.number}</b><br>
-      ${escapeText(d.client)} · ${escapeText(d.car)}<br>
-      Total: ${money(d.total)}<br>
-      Pago: ${money(d.paid)}<br>
-      Dívida: ${money(d.debt)}<br>
-      <button onclick="viewDocument(${i})">Consultar</button>
-    </div>
-  `).join('');
-
-  [
-    ['owner',db.clients.map(c=>c.name)],
-    ['docClient',db.clients.map(c=>c.name)],
-    ['jobCar',db.cars.map(c=>c.plate)],
-    ['docCar',db.cars.map(c=>c.plate)]
-  ].forEach(([id,items])=>{
-    const old=el(id).value;
-    el(id).innerHTML='<option value="">Selecionar...</option>'+
-      items.map(x=>`<option value="${escapeText(x)}">${escapeText(x)}</option>`).join('');
-    el(id).value=items.includes(old)?old:'';
-  });
-}
+// INICIALIZAÇÃO
 
 render();
 calc();
+
 </script>
 
 <script>
-if("serviceWorker" in navigator){
-  navigator.serviceWorker.register("./sw.js");
+if('serviceWorker' in navigator){
+ navigator.serviceWorker.register('./sw.js').catch(console.error);
 }
 </script>
 
