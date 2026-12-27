@@ -187,7 +187,16 @@ el('nc').textContent=db.clients.length;el('nv').textContent=db.cars.length;el('n
 el('clientList').innerHTML=db.clients.map(c=>'<div class="card">'+c.name+'<br>'+c.phone+'</div>').join('');
 el('carList').innerHTML=db.cars.map(c=>'<div class="card">'+c.plate+' · '+c.model+'<br>'+c.owner+'</div>').join('');
 el('jobList').innerHTML=db.jobs.map(j=>'<div class="card">'+j.car+'<br>'+j.desc+'<br>'+j.km+' km · '+j.status+'</div>').join('');
-el('docList').innerHTML=db.docs.map(d=>'<div class="card">Documento '+d.number+'<br>'+d.client+' · '+d.car+'<br>Total: '+money(d.total)+'<br>Pago: '+money(d.paid)+'<br>Dívida: '+money(d.debt)+'</div>').join('');
+el('docList').innerHTML=db.docs.map((d,i)=>`
+<div class="card">
+<b>Documento Nº ${d.number}</b><br>
+${escapeText(d.client)} · ${escapeText(d.car)}<br>
+Total: ${money(d.total)}<br>
+Pago: ${money(d.paid)}<br>
+Dívida: ${money(d.debt)}<br>
+<button onclick="viewDocument(${i})">Consultar</button>
+</div>
+`).join('');
 el('stockList').innerHTML=db.stock.map(s=>'<div class="card">'+s.name+' · '+s.qty+' unidades</div>').join('');
 [['owner',db.clients.map(c=>c.name)],['docClient',db.clients.map(c=>c.name)],['jobCar',db.cars.map(c=>c.plate)],['docCar',db.cars.map(c=>c.plate)]].forEach(([id,items])=>{let old=el(id).value;el(id).innerHTML='<option value="">Selecionar...</option>'+items.map(x=>'<option>'+x+'</option>').join('');el(id).value=items.includes(old)?old:''})
 }
