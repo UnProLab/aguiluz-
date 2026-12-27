@@ -191,6 +191,117 @@ el('docList').innerHTML=db.docs.map(d=>'<div class="card">Documento '+d.number+'
 el('stockList').innerHTML=db.stock.map(s=>'<div class="card">'+s.name+' · '+s.qty+' unidades</div>').join('');
 [['owner',db.clients.map(c=>c.name)],['docClient',db.clients.map(c=>c.name)],['jobCar',db.cars.map(c=>c.plate)],['docCar',db.cars.map(c=>c.plate)]].forEach(([id,items])=>{let old=el(id).value;el(id).innerHTML='<option value="">Selecionar...</option>'+items.map(x=>'<option>'+x+'</option>').join('');el(id).value=items.includes(old)?old:''})
 }
+
+function viewDocument(index) {
+  const d = db.docs[index];
+  if (!d) return;
+
+  const detail = document.getElementById("docDetail");
+
+  const parts = (d.p || []).map(p => `
+    <div class="item">
+      <b>${escapeText(p.name)}</b><br>
+      Quantidade: ${p.qty}<br>
+      Aquisição unitária: ${money(p.buy)}<br>
+      Venda unitária: ${money(p.sell)}<br>
+      Total: ${money(p.qty * p.sell)}
+    </div>
+  `).join("");
+
+  detail.innerHTML = `
+    <div class="card">
+      <h2>Documento Nº ${d.number}</h2>
+      <p>Data: ${escapeText(d.date)}</p>
+      <p>Cliente: ${escapeText(d.client)}</p>
+      <p>Viatura: ${escapeText(d.car)}</p>
+      <p>Descrição: ${escapeText(d.desc)}</p>
+      <h3>Peças</h3>
+      ${parts || "Sem peças registadas"}
+      <p>Custo de aquisição: ${money(d.cost)}</p>
+      <p>Venda das peças: ${money(d.sales)}</p>
+      <p>Lucro bruto: ${money(d.sales-d.cost)}</p>
+      <p>Mão de obra: ${money(d.labor)}</p>
+      <p>Desconto: ${money(d.discount)}</p>
+      <h2>Total: ${money(d.total)}</h2>
+      <p>Pago: ${money(d.paid)}</p>
+      <p>Em dívida: ${money(d.debt)}</p>
+      <button onclick="printSavedDocument(${index})">
+        Imprimir / Guardar PDF
+      </button>
+      <button onclick="document.getElementById('docDetail').innerHTML=''">
+        Fechar documento
+      </button>
+    </div>
+  `;
+}
+
+function escapeText(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+
+function printSavedDocument(index) {
+  const d = db.docs[index];
+  if (!d) return;
+
+  const rows = (d.p || []).map(p => `
+    <tr>
+      <td>${escapeText(p.name)}</td>
+      <td>${p.qty}</td>
+      <td>${money(p.sell)}</td>
+      <td>${money(p.qty*p.sell)}</td>
+    </tr>
+  `).join("");
+
+  const w = window.open("", "_blank");
+  if (!w) {
+    alert("Permite janelas de impressão no Chrome.");
+    return;
+  }
+
+  w.document.write(`
+    <!DOCTYPE html>
+    <html lang="pt">
+    <head>
+      <meta charset="UTF-8">
+      <title>AguiLuz - Documento ${d.number}</title>
+      <style>
+        body{font-family:Arial;padding:25px;color:#222}
+        h1{color:#98702d}
+        table{width:100%;border-collapse:collapse}
+        td,th{border:1px solid #aaa;padding:9px;text-align:left}
+        .total{font-size:22px;font-weight:bold}
+      </style>
+    </head>
+    <body>
+      <h1>AguiLuz</h1>
+      <h3>Documento de cobrança interno — NÃO FISCAL</h3>
+      <p>Documento Nº ${d.number}<br>
+      Data: ${escapeText(d.date)}<br>
+      Cliente: ${escapeText(d.client)}<br>
+      Viatura: ${escapeText(d.car)}</p>
+      <p>${escapeText(d.desc)}</p>
+      <table>
+        <tr><th>Peça</th><th>Qtd</th><th>Venda unit.</th><th>Total</th></tr>
+        ${rows}
+      </table>
+      <p>Custo aquisição: ${money(d.cost)}<br>
+      Venda peças: ${money(d.sales)}<br>
+      Lucro bruto: ${money(d.sales-d.cost)}<br>
+      Mão de obra: ${money(d.labor)}<br>
+      Desconto: ${money(d.discount)}</p>
+      <p class="total">Total: ${money(d.total)}</p>
+      <p>Pago: ${money(d.paid)}<br>
+      Em dívida: ${money(d.debt)}</p>
+      <p>Documento interno, sem valor fiscal.</p>
+      <script>window.onload=()=>window.print();<\/script>
+    </body>
+    </html>
+  `);
+  w.document.close();
+  }
 render();calc();
 </script>
 <script>
