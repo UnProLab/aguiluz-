@@ -1,0 +1,9 @@
+
+{
+  "appId": "pt.unprolab.aguiluz",
+  "appName": "AguiLuz",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
