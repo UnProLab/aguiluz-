@@ -182,10 +182,78 @@ function restore(){
 let f=el('restoreFile').files[0];if(!f)return alert('Seleciona o ficheiro.');
 let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.clients||!x.cars||!x.jobs||!x.docs||!x.stock)throw 0;if(!confirm('Substituir os dados atuais?'))return;db=x;persist();alert('Restaurado.')}catch(e){alert('Ficheiro inválido.')}};r.readAsText(f)
 }
+
+function viewCarHistory(i) {
+  const car = db.cars[i];
+  if (!car) return;
+
+  const jobs = db.jobs.filter(j => j.car === car.plate);
+  const docs = db.docs.filter(d => d.car === car.plate);
+
+  const total = docs.reduce((s,d) => s + (Number(d.total) || 0), 0);
+  const paid = docs.reduce((s,d) => s + (Number(d.paid) || 0), 0);
+  const debt = docs.reduce((s,d) => s + (Number(d.debt) || 0), 0);
+
+  const history = jobs.map(j => `
+    <div class="item">
+      <b>${escapeText(j.date || 'Data não registada')}</b><br>
+      ${escapeText(j.desc)}<br>
+      Quilómetros: ${escapeText(j.km)} km<br>
+      Estado: ${escapeText(j.status)}
+    </div>
+  `).join('');
+
+  const documents = docs.map(d => `
+    <div class="item">
+      Documento Nº ${escapeText(d.number)}<br>
+      Data: ${escapeText(d.date)}<br>
+      Total: ${money(d.total)}<br>
+      Pago: ${money(d.paid)}<br>
+      Dívida: ${money(d.debt)}
+    </div>
+  `).join('');
+
+  el('carList').innerHTML = `
+    <div class="card">
+      <h2>Histórico da viatura</h2>
+      <h3>${escapeText(car.plate)}</h3>
+      ${escapeText(car.model)}<br>
+      Proprietário: ${escapeText(car.owner)}
+
+      <h3>Reparações</h3>
+      ${history || 'Sem reparações registadas.'}
+
+      <h3>Documentos</h3>
+      ${documents || 'Sem documentos registados.'}
+
+      <h3>Resumo financeiro</h3>
+      <p>Total: ${money(total)}</p>
+      <p>Pago: ${money(paid)}</p>
+      <p>Em dívida: ${money(debt)}</p>
+
+      <button onclick="render()">Voltar às viaturas</button>
+    </div>
+  `;
+                                }
+  
 function render(){
 el('nc').textContent=db.clients.length;el('nv').textContent=db.cars.length;el('nj').textContent=db.jobs.length;el('nd').textContent=db.docs.length;el('balance').textContent=money(db.docs.reduce((s,d)=>s+d.paid,0));
 el('clientList').innerHTML=db.clients.map(c=>'<div class="card">'+c.name+'<br>'+c.phone+'</div>').join('');
-el('carList').innerHTML=db.cars.map(c=>'<div class="card">'+c.plate+' · '+c.model+'<br>'+c.owner+'</div>').join('');
+
+el('carList').innerHTML = db.cars.map((c, i) => `
+  <div class="card">
+    <h3>${escapeText(c.plate)}</h3>
+    ${escapeText(c.model)}<br>
+    Proprietário: ${escapeText(c.owner)}
+    <p>
+      <button onclick="viewCarHistory(${i})">
+        Histórico
+      </button>
+      <button onclick="editCar(${i})">Editar</button>
+      <button onclick="deleteCar(${i})">Eliminar</button>
+    </p>
+  </div>
+`).join('');
 el('jobList').innerHTML=db.jobs.map(j=>'<div class="card">'+j.car+'<br>'+j.desc+'<br>'+j.km+' km · '+j.status+'</div>').join('');
 el('docList').innerHTML=db.docs.map((d,i)=>`
 <div class="card">
