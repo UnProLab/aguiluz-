@@ -831,11 +831,19 @@ function render(){
  `).join('');
 
  const selects=[
- ['owner',db.clients.map(c=>c.name)],
- ['docClient',db.clients.map(c=>c.name)],
- ['jobCar',db.cars.map(c=>c.plate)],
- ['docCar',db.cars.map(c=>c.plate)]
- ];
+ [
+  ['owner', db.clients.map(c => c.name)],
+  ['docClient', db.clients.map(c => c.name)],
+  ['jobCar', db.cars.map(c => c.plate)]
+].forEach(([id, items]) => {
+  const old = el(id).value;
+  el(id).innerHTML =
+    '<option value="">Selecionar...</option>' +
+    items.map(x => `<option value="${escapeText(x)}">${escapeText(x)}</option>`).join('');
+  el(id).value = items.includes(old) ? old : '';
+});
+
+updateDocCars();
 
  selects.forEach(([id,items])=>{
   const old=el(id).value;
