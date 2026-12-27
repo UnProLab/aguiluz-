@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt">
 <head>
@@ -6,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17242a">
 <title>AguiLuz - Oficina</title>
-<link rel="manifest" href="manifest.webmanifest">
 
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#11191d;color:#fff;font-family:Arial,sans-serif}
 header{background:#17242a;padding:20px;text-align:center;border-bottom:2px solid #d6ad5d}
 h1,h2{color:#d6ad5d}
-nav{display:flex;overflow:auto;gap:6px;padding:12px;background:#202c31;position:sticky;top:0;z-index:5}
+header p{margin:8px 0}
+.slogan{font-size:13px;color:#c5b58f;font-style:italic;letter-spacing:.4px}
+nav{display:flex;overflow-x:auto;gap:6px;padding:12px;background:#202c31;position:sticky;top:0;z-index:5}
 button{background:#d6ad5d;color:#17242a;border:0;border-radius:7px;padding:11px;font-weight:bold;cursor:pointer;margin:3px}
 nav button{white-space:nowrap}
 main{padding:14px;max-width:760px;margin:auto}
@@ -24,14 +24,13 @@ input,select,textarea{width:100%;padding:12px;margin:6px 0 12px;background:#1724
 label{color:#d6ad5d;font-size:13px;display:block}
 .total{font-size:23px;color:#d6ad5d;font-weight:bold}
 .item{border-bottom:1px solid #59666b;padding:12px 0}
-.small{font-size:13px;color:#b9c3c6}
 .danger{background:#a94442;color:white}
 .secondary{background:#59666b;color:white}
-.slogan{font-size:13px;color:#c5b58f;font-style:italic;letter-spacing:.4px;margin-top:-8px}
 .part{padding:10px 0;border-bottom:1px solid #59666b}
 .actions{display:flex;flex-wrap:wrap;gap:5px}
+.small{font-size:13px;color:#b9c3c6}
 @media print{
-nav,button{display:none!important}
+ nav,button{display:none!important}
 }
 </style>
 </head>
@@ -40,6 +39,7 @@ nav,button{display:none!important}
 <header>
 <h1>🔧 AguiLuz</h1>
 <p>GESTÃO DE OFICINA MECÂNICA</p>
+<div class="slogan">A Sua preferência é a nossa vocação</div>
 </header>
 
 <nav>
@@ -199,11 +199,11 @@ const empty={
 let db;
 
 try{
- db=JSON.parse(localStorage.getItem('aguiluz'))||structuredClone(empty);
- if(!db.clients)db.clients=[];
- if(!db.cars)db.cars=[];
- if(!db.jobs)db.jobs=[];
- if(!db.docs)db.docs=[];
+ db=JSON.parse(localStorage.getItem('aguiluz'))||JSON.parse(JSON.stringify(empty));
+ if(!Array.isArray(db.clients))db.clients=[];
+ if(!Array.isArray(db.cars))db.cars=[];
+ if(!Array.isArray(db.jobs))db.jobs=[];
+ if(!Array.isArray(db.docs))db.docs=[];
 }catch(e){
  db=JSON.parse(JSON.stringify(empty));
 }
@@ -220,33 +220,6 @@ function money(n){
  return Number(n||0).toFixed(2).replace('.',',')+' €';
 }
 
-function persist(){
- localStorage.setItem('aguiluz',JSON.stringify(db));
- render();
-}
-
-function show(id){
- document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
- el(id).classList.add('active');
- function updateDocCars() {
-  const client = val('docClient');
-  const select = el('docCar');
-
-  const cars = db.cars.filter(car => car.owner === client);
-
-  select.innerHTML =
-    '<option value="">Selecionar...</option>' +
-    cars.map(car =>
-      `<option value="${escapeText(car.plate)}">${escapeText(car.plate)} - ${escapeText(car.model)}</option>`
-    ).join('');
-
-  if (cars.length === 0) {
-    select.innerHTML = '<option value="">Sem viaturas registadas</option>';
-  }
-  }
- render();
-}
-
 function escapeText(value){
  return String(value??'').replace(/[&<>"']/g,c=>({
  '&':'&amp;',
@@ -255,6 +228,31 @@ function escapeText(value){
  '"':'&quot;',
  "'":'&#39;'
  })[c]);
+}
+
+function persist(){
+ try{
+  localStorage.setItem('aguiluz',JSON.stringify(db));
+  render();
+ }catch(e){
+  alert('Não foi possível guardar os dados. Verifica o espaço disponível no dispositivo.');
+ }
+}
+
+function show(id){
+ document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
+ el(id).classList.add('active');
+ render();
+}
+
+function fillSelect(id,items,placeholder='Selecionar...'){
+ const select=el(id);
+ const old=select.value;
+
+ select.innerHTML='<option value="">'+placeholder+'</option>'+
+ items.map(x=>'<option value="'+escapeText(x)+'">'+escapeText(x)+'</option>').join('');
+
+ select.value=items.includes(old)?old:'';
 }
 
 // CLIENTES
@@ -273,6 +271,13 @@ function addClient(){
 }
 
 function deleteClient(i){
+ const c=db.clients[i];
+ if(!c)return;
+
+ if(db.cars.some(car=>car.owner===c.name)){
+  return alert('Este cliente ainda tem viaturas associadas. Transfere ou elimina primeiro essas viaturas.');
+ }
+
  if(!confirm('Eliminar este cliente?'))return;
  db.clients.splice(i,1);
  persist();
@@ -281,12 +286,17 @@ function deleteClient(i){
 // VIATURAS
 
 function addCar(){
- if(!val('plate')||!val('model')){
-  return alert('Preenche matrícula e modelo.');
+ if(!val('plate')||!val('model'))return alert('Preenche matrícula e modelo.');
+ if(!val('owner'))return alert('Seleciona o proprietário.');
+
+ const plate=val('plate').toUpperCase();
+
+ if(db.cars.some(c=>c.plate.toUpperCase()===plate)){
+  return alert('Já existe uma viatura com esta matrícula.');
  }
 
  db.cars.push({
-  plate:val('plate').toUpperCase(),
+  plate,
   model:val('model'),
   owner:val('owner'),
   km:Number(val('carKm'))||0
@@ -309,17 +319,29 @@ function editCar(i){
  const km=prompt('Quilómetros atuais:',c.km||0);
  if(km===null)return;
 
- c.plate=plate.trim().toUpperCase();
+ const owner=prompt('Nome do proprietário:',c.owner);
+ if(owner===null)return;
+
+ if(!db.clients.some(x=>x.name===owner.trim())){
+  return alert('Esse cliente não está registado.');
+ }
+
+ const newPlate=plate.trim().toUpperCase();
+
+ if(db.cars.some((x,index)=>index!==i&&x.plate.toUpperCase()===newPlate)){
+  return alert('Já existe uma viatura com essa matrícula.');
+ }
+
+ c.plate=newPlate;
  c.model=model.trim();
- c.km=Number(km)||0;
+ c.km=Math.max(0,Number(km)||0);
+ c.owner=owner.trim();
 
  persist();
 }
 
 function deleteCar(i){
- const c=db.cars[i];
- if(!c)return;
-
+ if(!db.cars[i])return;
  if(!confirm('Eliminar esta viatura?'))return;
 
  db.cars.splice(i,1);
@@ -339,8 +361,7 @@ function viewCarHistory(i){
  ${escapeText(j.desc)}<br>
  Quilómetros: ${escapeText(j.km)} km<br>
  Estado: ${escapeText(j.status)}
- </div>
- `).join('');
+ </div>`).join('');
 
  const documents=docs.map(d=>`
  <div class="item">
@@ -350,8 +371,7 @@ function viewCarHistory(i){
  Total: ${money(d.total)}<br>
  Pago: ${money(d.paid)}<br>
  Dívida: ${money(d.debt)}
- </div>
- `).join('');
+ </div>`).join('');
 
  const total=docs.reduce((s,d)=>s+(Number(d.total)||0),0);
  const paid=docs.reduce((s,d)=>s+(Number(d.paid)||0),0);
@@ -375,7 +395,6 @@ function viewCarHistory(i){
  <p>Total: ${money(total)}</p>
  <p>Pago: ${money(paid)}</p>
  <p>Em dívida: ${money(debt)}</p>
-
  <button onclick="render()">Voltar</button>
  </div>`;
 }
@@ -383,27 +402,30 @@ function viewCarHistory(i){
 // REPARAÇÕES
 
 function addJob(){
+ if(!val('jobCar'))return alert('Seleciona uma viatura.');
  if(!val('jobDesc'))return alert('Indica a descrição do trabalho.');
 
  const plate=val('jobCar');
  const km=Number(val('km'))||0;
+ const car=db.cars.find(c=>c.plate===plate);
+
+ if(!car)return alert('Viatura não encontrada.');
+ if(km<0)return alert('Os quilómetros não podem ser negativos.');
 
  db.jobs.push({
   car:plate,
   desc:val('jobDesc'),
-  km:km,
+  km,
   status:val('jobStatus'),
   date:new Date().toLocaleDateString('pt-PT')
  });
 
- const car=db.cars.find(c=>c.plate===plate);
- if(car&&km>car.km)car.km=km;
+ if(km>car.km)car.km=km;
 
  el('jobDesc').value='';
  el('km').value='';
  persist();
 }
-
 // DOCUMENTOS E CÁLCULOS
 
 function addPart(){
@@ -441,9 +463,9 @@ function calc(){
  const cost=p.reduce((s,x)=>s+x.qty*x.buy,0);
  const sales=p.reduce((s,x)=>s+x.qty*x.sell,0);
 
- const labor=Number(val('labor'))||0;
- const discount=Number(val('discount'))||0;
- const paid=Number(val('paid'))||0;
+ const labor=Math.max(0,Number(val('labor'))||0);
+ const discount=Math.max(0,Number(val('discount'))||0);
+ const paid=Math.max(0,Number(val('paid'))||0);
 
  const total=Math.max(0,sales+labor-discount);
  const debt=Math.max(0,total-paid);
@@ -466,23 +488,44 @@ document.addEventListener('input',e=>{
  }
 });
 
+// FILTRO DE VIATURAS POR CLIENTE
+
+function updateDocCars(){
+ const client=val('docClient');
+ const select=el('docCar');
+
+ const cars=db.cars.filter(car=>car.owner===client);
+
+ const old=select.value;
+
+ select.innerHTML='<option value="">Selecionar viatura...</option>'+
+ cars.map(car=>`
+ <option value="${escapeText(car.plate)}">
+ ${escapeText(car.plate)} - ${escapeText(car.model)}
+ </option>`).join('');
+
+ if(!client){
+  select.innerHTML='<option value="">Seleciona primeiro o cliente</option>';
+ }else if(cars.length===0){
+  select.innerHTML='<option value="">Sem viaturas registadas</option>';
+ }
+
+ if(cars.some(c=>c.plate===old)){
+  select.value=old;
+ }
+
+ updateDocKm();
+}
+
 function updateDocKm(){
  const plate=val('docCar');
  const car=db.cars.find(c=>c.plate===plate);
  el('docKm').value=car?car.km||0:'';
 }
 
-function clearDoc(){
- if(!confirm('Limpar o formulário?'))return;
+// LIMPAR DOCUMENTO
 
- el('docClient').value='';
- el('docCar').value='';
- el('docKm').value='';
- el('docDesc').value='';
- el('labor').value=0;
- el('discount').value=0;
- el('paid').value=0;
-
+function resetParts(){
  el('parts').innerHTML=`
  <div class="item part">
  <label>Descrição</label>
@@ -494,36 +537,74 @@ function clearDoc(){
  <label>Preço de venda unitário (€)</label>
  <input class="sell" type="number" value="0" min="0" step="0.01">
  </div>`;
+}
 
+function clearDoc(){
+ if(!confirm('Limpar o formulário?'))return;
+
+ el('docClient').value='';
+ updateDocCars();
+
+ el('docKm').value='';
+ el('docDesc').value='';
+ el('labor').value=0;
+ el('discount').value=0;
+ el('paid').value=0;
+
+ resetParts();
  calc();
 }
+
+// GUARDAR DOCUMENTO
 
 function saveDoc(){
  const c=calc();
 
- if(!val('docClient'))return alert('Seleciona o cliente.');
- if(!val('docCar'))return alert('Seleciona a viatura.');
+ const client=val('docClient');
+ const plate=val('docCar');
+ const km=Number(val('docKm'));
 
- if(c.paid>c.total)return alert('O pagamento não pode ultrapassar o total.');
+ if(!client)return alert('Seleciona o cliente.');
+ if(!plate)return alert('Seleciona a viatura.');
 
- if(c.p.some(p=>p.qty<0||p.buy<0||p.sell<0)){
-  return alert('Verifica os valores das peças.');
+ const car=db.cars.find(x=>x.plate===plate);
+
+ if(!car)return alert('Viatura não encontrada.');
+ if(car.owner!==client){
+  return alert('Esta viatura não pertence ao cliente selecionado.');
+ }
+
+ if(!Number.isFinite(km)||km<0){
+  return alert('Indica quilómetros válidos.');
+ }
+
+ if(km<car.km){
+  if(!confirm('Os quilómetros indicados são inferiores ao registo atual. Pretendes continuar?'))return;
+ }
+
+ if(c.paid>c.total){
+  return alert('O pagamento não pode ultrapassar o total.');
+ }
+
+ if(c.p.some(p=>p.qty<=0||p.buy<0||p.sell<0)){
+  return alert('Verifica as quantidades e os valores das peças.');
+ }
+
+ if(c.p.some(p=>!p.name)){
+  return alert('Preenche a descrição de todas as peças ou remove as linhas vazias.');
  }
 
  if(Number(val('discount'))<0||Number(val('labor'))<0||c.paid<0){
   return alert('Os valores não podem ser negativos.');
  }
 
- const km=Number(val('docKm'))||0;
- const car=db.cars.find(x=>x.plate===val('docCar'));
-
  const number=db.docs.reduce((max,d)=>Math.max(max,Number(d.number)||0),0)+1;
 
  db.docs.push({
   number,
   date:new Date().toLocaleDateString('pt-PT'),
-  client:val('docClient'),
-  car:val('docCar'),
+  client,
+  car:plate,
   km,
   desc:val('docDesc'),
   ...c,
@@ -531,21 +612,34 @@ function saveDoc(){
   discount:Number(val('discount'))||0
  });
 
- if(car&&km>car.km)car.km=km;
+ if(km>car.km)car.km=km;
 
  persist();
  alert('Documento guardado com sucesso.');
  clearDoc();
 }
 
+// PRÉ-VISUALIZAÇÃO
+
 function printDoc(){
+ const client=val('docClient');
+ const plate=val('docCar');
+
+ if(!client)return alert('Seleciona o cliente.');
+ if(!plate)return alert('Seleciona a viatura.');
+
+ const car=db.cars.find(x=>x.plate===plate);
+ if(!car||car.owner!==client){
+  return alert('A viatura não pertence ao cliente selecionado.');
+ }
+
  const c=calc();
 
  const d={
   number:'Pré-visualização',
   date:new Date().toLocaleDateString('pt-PT'),
-  client:val('docClient'),
-  car:val('docCar'),
+  client,
+  car:plate,
   km:val('docKm'),
   desc:val('docDesc'),
   ...c,
@@ -555,18 +649,17 @@ function printDoc(){
 
  printDocument(d);
 }
-  
+
 // DOCUMENTO A4
 
 function printDocument(d){
  const rows=(d.p||[]).map(p=>`
  <tr>
   <td>${escapeText(p.name)}</td>
-  <td>${p.qty}</td>
+  <td>${escapeText(p.qty)}</td>
   <td>${money(p.sell)}</td>
   <td>${money(p.qty*p.sell)}</td>
- </tr>
- `).join('');
+ </tr>`).join('');
 
  const w=window.open('','_blank');
 
@@ -580,7 +673,7 @@ function printDocument(d){
  <html lang="pt">
  <head>
  <meta charset="UTF-8">
- <title>AguiLuz - Documento ${d.number}</title>
+ <title>AguiLuz - Documento ${escapeText(d.number)}</title>
 
  <style>
  *{box-sizing:border-box}
@@ -620,9 +713,7 @@ function printDocument(d){
   border-collapse:collapse;
   margin:20px 0;
  }
- th{
-  background:#eee8dc;
- }
+ th{background:#eee8dc}
  td,th{
   border:1px solid #ccc;
   padding:10px;
@@ -731,12 +822,11 @@ function viewDocument(i){
  const parts=(d.p||[]).map(p=>`
  <div class="item">
  <b>${escapeText(p.name)}</b><br>
- Quantidade: ${p.qty}<br>
+ Quantidade: ${escapeText(p.qty)}<br>
  Aquisição unitária: ${money(p.buy)}<br>
  Venda unitária: ${money(p.sell)}<br>
  Total: ${money(p.qty*p.sell)}
- </div>
- `).join('');
+ </div>`).join('');
 
  el('docDetail').innerHTML=`
  <div class="card">
@@ -752,7 +842,7 @@ function viewDocument(i){
 
  <p>Custo das peças: ${money(d.cost)}</p>
  <p>Venda das peças: ${money(d.sales)}</p>
- <p>Lucro bruto: ${money(d.sales-d.cost)}</p>
+ <p>Lucro bruto: ${money((d.sales||0)-(d.cost||0))}</p>
  <p>Mão de obra: ${money(d.labor)}</p>
  <p>Desconto: ${money(d.discount)}</p>
 
@@ -760,20 +850,14 @@ function viewDocument(i){
  <p>Pago: ${money(d.paid)}</p>
  <p>Em dívida: ${money(d.debt)}</p>
 
- <button onclick="printSavedDocument(${i})">
- Imprimir / Guardar PDF
- </button>
-
- <button class="secondary" onclick="el('docDetail').innerHTML=''">
- Fechar documento
- </button>
+ <button onclick="printSavedDocument(${i})">Imprimir / Guardar PDF</button>
+ <button class="secondary" onclick="el('docDetail').innerHTML=''">Fechar documento</button>
  </div>`;
 }
 
-// APAGAR DOCUMENTOS
-
 function deleteDoc(i){
  if(!confirm('Eliminar definitivamente este documento?'))return;
+
  db.docs.splice(i,1);
  persist();
  el('docDetail').innerHTML='';
@@ -801,8 +885,7 @@ function render(){
  ${escapeText(c.phone)}<br>
  ${escapeText(c.email)}
  <p><button class="danger" onclick="deleteClient(${i})">Eliminar</button></p>
- </div>
- `).join('');
+ </div>`).join('');
 
  el('carList').innerHTML=db.cars.map((c,i)=>`
  <div class="card">
@@ -810,14 +893,12 @@ function render(){
  ${escapeText(c.model)}<br>
  Proprietário: ${escapeText(c.owner)}<br>
  Quilómetros: ${c.km||0} km
-
  <div class="actions">
  <button onclick="viewCarHistory(${i})">Histórico</button>
  <button onclick="editCar(${i})">Editar</button>
  <button class="danger" onclick="deleteCar(${i})">Eliminar</button>
  </div>
- </div>
- `).join('');
+ </div>`).join('');
 
  el('jobList').innerHTML=db.jobs.map(j=>`
  <div class="card">
@@ -826,8 +907,7 @@ function render(){
  ${escapeText(j.km)} km<br>
  ${escapeText(j.date)}<br>
  Estado: ${escapeText(j.status)}
- </div>
- `).join('');
+ </div>`).join('');
 
  el('docList').innerHTML=db.docs.map((d,i)=>`
  <div class="card">
@@ -837,36 +917,18 @@ function render(){
  Total: ${money(d.total)}<br>
  Pago: ${money(d.paid)}<br>
  Dívida: ${money(d.debt)}
-
  <div class="actions">
  <button onclick="viewDocument(${i})">Consultar</button>
  <button onclick="printSavedDocument(${i})">Imprimir</button>
  <button class="danger" onclick="deleteDoc(${i})">Eliminar</button>
  </div>
- </div>
- `).join('');
+ </div>`).join('');
 
- const selects=[
- [
-  ['owner', db.clients.map(c => c.name)],
-  ['docClient', db.clients.map(c => c.name)],
-  ['jobCar', db.cars.map(c => c.plate)]
-].forEach(([id, items]) => {
-  const old = el(id).value;
-  el(id).innerHTML =
-    '<option value="">Selecionar...</option>' +
-    items.map(x => `<option value="${escapeText(x)}">${escapeText(x)}</option>`).join('');
-  el(id).value = items.includes(old) ? old : '';
-});
+ fillSelect('owner',db.clients.map(c=>c.name),'Selecionar proprietário...');
+ fillSelect('docClient',db.clients.map(c=>c.name),'Selecionar cliente...');
+ fillSelect('jobCar',db.cars.map(c=>c.plate),'Selecionar viatura...');
 
-updateDocCars();
-
- selects.forEach(([id,items])=>{
-  const old=el(id).value;
-  el(id).innerHTML='<option value="">Selecionar...</option>'+
-   items.map(x=>`<option value="${escapeText(x)}">${escapeText(x)}</option>`).join('');
-  el(id).value=items.includes(old)?old:'';
- });
+ updateDocCars();
 }
 
 // CÓPIA DE SEGURANÇA
@@ -908,6 +970,7 @@ function restore(){
 
    db=x;
    persist();
+   el('restoreFile').value='';
    alert('Cópia restaurada com sucesso.');
 
   }catch(e){
