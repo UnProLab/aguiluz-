@@ -17,6 +17,9 @@ jobs:
     steps:
       - name: Obter codigo
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
@@ -60,4 +63,3 @@ jobs:
           name: AguiLuz-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          
