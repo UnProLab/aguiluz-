@@ -928,6 +928,58 @@ async function backup(){
  }
 
 }
+ async function restore(){
+ const input=el('restoreFile');
+ const file=input.files && input.files[0];
+
+ if(!file){
+  alert('Seleciona primeiro um ficheiro de cópia JSON.');
+  return;
+ }
+
+ if(!confirm('Restaurar esta cópia? Os dados atuais da aplicação serão substituídos.')){
+  return;
+ }
+
+ try{
+  const text=await file.text();
+  const imported=JSON.parse(text);
+
+  if(!imported || typeof imported!=='object' || Array.isArray(imported)){
+   throw new Error('Estrutura JSON inválida.');
+  }
+
+  const restored={
+   clients:Array.isArray(imported.clients)?imported.clients:[],
+   cars:Array.isArray(imported.cars)?imported.cars:[],
+   jobs:Array.isArray(imported.jobs)?imported.jobs:[],
+   docs:Array.isArray(imported.docs)?imported.docs:[]
+  };
+
+  // Confirma que cada lista contém registos em formato de objeto.
+  for(const key of Object.keys(restored)){
+   if(!restored[key].every(item=>
+    item && typeof item==='object' && !Array.isArray(item)
+   )){
+    throw new Error('A lista "'+key+'" contém dados inválidos.');
+   }
+  }
+
+  // Só troca os dados em memória depois de guardar com sucesso.
+  localStorage.setItem('aguiluz',JSON.stringify(restored));
+  db=restored;
+  render();
+  calc();
+
+  input.value='';
+  alert('Cópia restaurada com sucesso.');
+ }catch(error){
+  console.error('Erro ao restaurar a cópia:',error);
+  alert('Não foi possível restaurar este ficheiro. Confirma que é uma cópia JSON válida da AguiLuz.');
+  input.value='';
+ }
+}
+
 
 // INICIALIZAÇÃO
 
