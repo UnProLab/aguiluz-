@@ -1008,5 +1008,66 @@ if ('serviceWorker' in navigator) {
  }
 </script>
 
+ 
+<script type="module">
+import { Filesystem, Directory, Encoding }
+  from '@capacitor/filesystem';
+
+import { Share }
+  from '@capacitor/share';
+
+import { Capacitor }
+  from '@capacitor/core';
+
+window.aguiluzNativeBackup = async function(db) {
+
+  if (!Capacitor.isNativePlatform()) {
+    throw new Error('Esta função destina-se à aplicação Android.');
+  }
+
+  const date = new Date().toISOString().slice(0,10);
+
+  const fileName = 'AguiLuz-backup-' + date + '.json';
+
+  const path = 'AguiLuz/' + fileName;
+
+  const data = JSON.stringify(db, null, 2);
+
+  // Guardar no armazenamento Documentos do Android
+  await Filesystem.writeFile({
+    path: path,
+    data: data,
+    directory: Directory.Documents,
+    encoding: Encoding.UTF8,
+    recursive: true
+  });
+
+  // Obter endereço do ficheiro
+  const result = await Filesystem.getUri({
+    path: path,
+    directory: Directory.Documents
+  });
+
+  // Abrir partilha nativa do Android
+  try {
+    await Share.share({
+      title: 'Cópia de segurança AguiLuz',
+      text: 'Backup dos dados da oficina.',
+      url: result.uri,
+      dialogTitle: 'Guardar cópia AguiLuz'
+    });
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      console.error('Erro na partilha:', error);
+    }
+  }
+
+  alert(
+    'Backup criado com sucesso!\n\n' +
+    'Localização: Documentos/AguiLuz/\n\n' +
+    fileName
+  );
+};
+</script>
 </body>
 </html>
