@@ -6,8 +6,14 @@ import {
 
 import {
   exportBackup,
-  restoreBackup
+  validateBackup
 } from './backup.js';
+
+async function validateAndRestore(json) {
+  const restored = await validateBackup(json);
+  await saveData(restored);
+  return restored;
+}
 
 const empty = {
   clients: [],
