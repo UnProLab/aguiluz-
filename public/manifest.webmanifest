@@ -1,0 +1,12 @@
+
+{
+  "name": "AguiLuz",
+  "short_name": "AguiLuz",
+  "description": "Gestão de Oficina Mecânica",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#11191d",
+  "theme_color": "#17242a"
+}
