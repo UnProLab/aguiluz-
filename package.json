@@ -14,4 +14,9 @@
   "devDependencies": {
     "@capacitor/cli": "^8.0.0"
   }
+  "scripts": {
+  "build:web": "mkdir -p www && cp index.html manifest.webmanifest sw.js icon.svg www/",
+  "android:sync": "npm run build:web && npx cap sync android",
+  "android:open": "npx cap open android"
+}
 }
