@@ -859,41 +859,74 @@ function render(){
 
 // CÓPIA DE SEGURANÇA
 
-function backup(){
- const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
- const url=URL.createObjectURL(blob);
- const a=document.createElement('a');
- a.href=url;
- a.download='AguiLuz-backup.json';
- a.click();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
+async function backup(){
 
-function restore(){
- const f=el('restoreFile').files[0];
- if(!f)return alert('Seleciona o ficheiro JSON.');
+ try {
 
- const reader=new FileReader();
+   const data = JSON.stringify(db, null, 2);
 
- reader.onload=()=>{
-  try{
-   const x=JSON.parse(reader.result);
+   const blob = new Blob(
+     [data],
+     {type:'application/json'}
+   );
 
-   if(!Array.isArray(x.clients)||!Array.isArray(x.cars)||
-      !Array.isArray(x.jobs)||!Array.isArray(x.docs))
-    throw new Error();
+   const fileName =
+     'AguiLuz-backup-' +
+     new Date().toISOString().slice(0,10) +
+     '.json';
 
-   if(!confirm('Substituir todos os dados atuais?'))return;
+   const file = new File(
+     [blob],
+     fileName,
+     {type:'application/json'}
+   );
 
-   db=x;
-   persist();
-   el('restoreFile').value='';
-   alert('Cópia restaurada.');
-  }catch(e){
-   alert('Ficheiro inválido ou danificado.');
-  }
- };
- reader.readAsText(f);
+   // Android com suporte para partilha de ficheiros
+   if(
+     navigator.share &&
+     navigator.canShare &&
+     navigator.canShare({files:[file]})
+   ){
+
+     await navigator.share({
+       files:[file],
+       title:'Cópia de segurança AguiLuz',
+       text:'Cópia de segurança dos dados da oficina.'
+     });
+
+     return;
+   }
+
+   // Alternativa: descarregamento normal
+   const url = URL.createObjectURL(blob);
+
+   const a = document.createElement('a');
+   a.href = url;
+   a.download = fileName;
+
+   document.body.appendChild(a);
+   a.click();
+   a.remove();
+
+   setTimeout(()=>{
+     URL.revokeObjectURL(url);
+   },5000);
+
+ } catch(error){
+
+   if(error.name === 'AbortError'){
+     return;
+   }
+
+   console.error(error);
+
+   alert(
+     'Não foi possível exportar a cópia. ' +
+     'Verifica as permissões do navegador.'
+   );
+
+ }
+
 }
 
 // INICIALIZAÇÃO
