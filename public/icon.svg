@@ -1,0 +1,25 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 512 512">
+  <rect width="512" height="512"
+        rx="110" fill="#17242a"/>
+  <path d="M75 310 L110 205
+           Q120 175 155 175
+           H357 Q392 175 402 205
+           L437 310 V365 H75 Z"
+        fill="#d6ad5d"/>
+  <path d="M145 210 H367 L395 290
+           H117 Z" fill="#263940"/>
+  <circle cx="155" cy="365" r="48"
+          fill="#11191d" stroke="#d6ad5d"
+          stroke-width="14"/>
+  <circle cx="357" cy="365" r="48"
+          fill="#11191d" stroke="#d6ad5d"
+          stroke-width="14"/>
+  <text x="256" y="130"
+        text-anchor="middle"
+        font-family="Arial"
+        font-size="75"
+        font-weight="bold"
+        fill="#d6ad5d">AL</text>
+</svg>
