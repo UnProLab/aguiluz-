@@ -1,4 +1,5 @@
 
+import { Capacitor } from '@capacitor/core';
 import {
   CapacitorSQLite,
   SQLiteConnection
@@ -7,97 +8,158 @@ import {
 const sqlite = new SQLiteConnection(CapacitorSQLite);
 
 const DB_NAME = 'aguiluz';
-const DB_VERSION = 1;
+const STORAGE_KEY = 'aguiluz';
 
-let db = null;
+const EMPTY_DB = {
+  clients: [],
+  cars: [],
+  jobs: [],
+  docs: []
+};
+
+let connection = null;
+let initialized = false;
+
+function validateData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Dados inválidos.');
+  }
+
+  for (const key of Object.keys(EMPTY_DB)) {
+    if (data[key] !== undefined && !Array.isArray(data[key])) {
+      throw new Error('Lista inválida: ' + key);
+    }
+  }
+
+  return {
+    clients: data.clients || [],
+    cars: data.cars || [],
+    jobs: data.jobs || [],
+    docs: data.docs || []
+  };
+}
 
 export async function initDatabase() {
+  if (initialized) return true;
+
   try {
-    const consistency = await sqlite.checkConnectionsConsistency();
+    // Navegador: manter armazenamento compatível.
+    if (!Capacitor.isNativePlatform()) {
+      initialized = true;
+      return true;
+    }
 
-    const connections = await sqlite.isConnection(DB_NAME, false);
+    const consistency =
+      await sqlite.checkConnectionsConsistency();
 
-    if (consistency.result && connections.result) {
-      db = await sqlite.retrieveConnection(DB_NAME, false);
+    const existing =
+      await sqlite.isConnection(DB_NAME, false);
+
+    if (consistency.result && existing.result) {
+      connection =
+        await sqlite.retrieveConnection(DB_NAME, false);
     } else {
-      db = await sqlite.createConnection(
+      connection = await sqlite.createConnection(
         DB_NAME,
         false,
         'no-encryption',
-        DB_VERSION,
+        1,
         false
       );
     }
 
-    await db.open();
+    await connection.open();
 
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS clients (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        phone TEXT DEFAULT '',
-        email TEXT DEFAULT ''
-      );
-
-      CREATE TABLE IF NOT EXISTS cars (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        plate TEXT NOT NULL,
-        model TEXT DEFAULT '',
-        owner TEXT DEFAULT '',
-        km REAL DEFAULT 0
-      );
-
-      CREATE TABLE IF NOT EXISTS jobs (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        number INTEGER,
-        date TEXT,
-        client TEXT,
-        car TEXT,
-        description TEXT,
-        km REAL DEFAULT 0,
-        status TEXT
-      );
-
-      CREATE TABLE IF NOT EXISTS docs (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        number INTEGER,
-        date TEXT,
-        client TEXT,
-        car TEXT,
-        data TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS app_metadata (
-        key TEXT PRIMARY KEY,
-        value TEXT
+    await connection.execute(`
+      CREATE TABLE IF NOT EXISTS app_state (
+        id INTEGER PRIMARY KEY,
+        data TEXT NOT NULL,
+        updated_at TEXT NOT NULL
       );
     `);
 
-    await db.run(
-      `INSERT OR REPLACE INTO app_metadata (key, value)
-       VALUES ('version', ?)`,
-      [String(DB_VERSION)]
+    // Verificar se já existem dados SQLite.
+    const result = await connection.query(
+      'SELECT data FROM app_state WHERE id = 1'
     );
 
+    // Migrar os dados antigos sem apagar localStorage.
+    if (!result.values || result.values.length === 0) {
+      const legacy = localStorage.getItem(STORAGE_KEY);
+
+      if (legacy) {
+        const oldData = validateData(JSON.parse(legacy));
+        await saveData(oldData);
+      } else {
+        await saveData(EMPTY_DB);
+      }
+    }
+
+    initialized = true;
     return true;
 
   } catch (error) {
-    console.error('Erro SQLite AguiLuz:', error);
+    console.error('Erro ao iniciar SQLite:', error);
     throw error;
   }
 }
 
-export function getDatabase() {
-  if (!db) {
-    throw new Error('A base de dados ainda não foi inicializada.');
+export async function loadData() {
+  if (!initialized) {
+    throw new Error('Inicializa primeiro a base de dados.');
   }
 
-  return db;
+  if (!Capacitor.isNativePlatform()) {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    return saved
+      ? validateData(JSON.parse(saved))
+      : { ...EMPTY_DB };
+  }
+
+  const result = await connection.query(
+    'SELECT data FROM app_state WHERE id = 1'
+  );
+
+  if (!result.values || !result.values.length) {
+    return { ...EMPTY_DB };
+  }
+
+  return validateData(
+    JSON.parse(result.values[0].data)
+  );
+}
+
+export async function saveData(data) {
+  const safeData = validateData(data);
+  const json = JSON.stringify(safeData);
+
+  if (!Capacitor.isNativePlatform()) {
+    localStorage.setItem(STORAGE_KEY, json);
+    return true;
+  }
+
+  if (!connection) {
+    throw new Error('SQLite não está disponível.');
+  }
+
+  await connection.run(
+    `INSERT INTO app_state (id, data, updated_at)
+     VALUES (1, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       data = excluded.data,
+       updated_at = excluded.updated_at`,
+    [json, new Date().toISOString()]
+  );
+
+  return true;
 }
 
 export async function closeDatabase() {
-  if (db) {
-    await db.close();
-    db = null;
+  if (connection) {
+    await connection.close();
+    connection = null;
   }
+
+  initialized = false;
 }
