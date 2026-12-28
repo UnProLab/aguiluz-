@@ -21,20 +21,30 @@ let db = { ...empty };
 let saveQueue = Promise.resolve();
 
 
+
 async function persist() {
-  saveQueue = saveQueue.then(async () => {
-    await saveData(db);
-  });
+  const snapshot = JSON.parse(JSON.stringify(db));
+
+  saveQueue = saveQueue
+    .catch(() => {})
+    .then(() => saveData(snapshot));
 
   try {
     await saveQueue;
     render();
+    return true;
   } catch (error) {
     console.error('Erro ao guardar AguiLuz:', error);
-    alert('Erro ao guardar os dados. Faz uma cópia de segurança.');
-    throw error;
+
+    alert(
+      'Não foi possível guardar os dados. ' +
+      'Verifica o armazenamento.'
+    );
+
+    return false;
   }
 }
+
 
 async function initializeApp() {
   try {
