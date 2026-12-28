@@ -861,27 +861,20 @@ function render(){
 
 // CÓPIA DE SEGURANÇA
 
-async function backup(){
 
- try {
+async function backup() {
+  try {
+    if (window.aguiluzNativeBackup) {
+      await window.aguiluzNativeBackup(db);
+      return;
+    }
 
-   const data = JSON.stringify(db, null, 2);
-
-   const blob = new Blob(
-     [data],
-     {type:'application/json'}
-   );
-
-   const fileName =
-     'AguiLuz-backup-' +
-     new Date().toISOString().slice(0,10) +
-     '.json';
-
-   const file = new File(
-     [blob],
-     fileName,
-     {type:'application/json'}
-   );
+    alert('A funcionalidade de backup Android ainda não está disponível. Recompila a aplicação.');
+  } catch (error) {
+    console.error('Erro no backup:', error);
+    alert('Não foi possível criar o backup: ' + error.message);
+  }
+}
 
    // Android com suporte para partilha de ficheiros
    if(
