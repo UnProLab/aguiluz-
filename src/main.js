@@ -73,3 +73,64 @@ async function initializeApp() {
     );
   }
 }
+
+async function backup() {
+  try {
+    const json = await exportBackup();
+
+    const blob = new Blob(
+      [json],
+      { type: 'application/json' }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+
+    a.href = url;
+    a.download =
+      'AguiLuz-backup-' +
+      new Date().toISOString().slice(0, 10) +
+      '.json';
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+  } catch (error) {
+    console.error(error);
+    alert('Erro ao exportar a cópia de segurança.');
+  }
+}
+
+async function restore() {
+  const input = document.getElementById('restoreFile');
+  const file = input.files?.[0];
+
+  if (!file) {
+    alert('Seleciona um ficheiro JSON.');
+    return;
+  }
+
+  if (!confirm('Substituir os dados atuais pela cópia?')) {
+    return;
+  }
+
+  try {
+    const json = await file.text();
+
+    const restored = await validateAndRestore(json);
+
+    db = restored;
+    render();
+
+    input.value = '';
+
+    alert('Cópia restaurada com sucesso.');
+
+  } catch (error) {
+    console.error(error);
+    alert('Não foi possível restaurar a cópia.');
+  }
+}
